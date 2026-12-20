@@ -9,18 +9,23 @@ import { back, WEAK_ID } from '../lib/route.ts'
 
 /** turn: 何枚目のカードを出しているか（同じカードの再出題でも増える。めくりのアニメーション用） */
 interface Run { queue: StudyCard[]; revealed: boolean; hints: number; again: number; againIds: string[]; round: number; turn: number }
-type Action = { type: 'reveal' } | { type: 'hint' } | { type: 'ok' } | { type: 'again' } | { type: 'refill'; cards: StudyCard[] }
+/** ok の refill: 最後のカードを終えたら、その並びで次の周を始める（自動送りの LOOP） */
+type Action = { type: 'reveal' } | { type: 'hint' } | { type: 'ok'; refill?: StudyCard[] } | { type: 'again' }
 
 function reducer(s: Run, a: Action): Run {
   switch (a.type) {
     case 'reveal': return { ...s, revealed: true }
     case 'hint': return { ...s, hints: s.hints + 1 }
-    case 'ok': return { ...s, queue: s.queue.slice(1), revealed: false, hints: 0, turn: s.turn + 1 }
+    case 'ok': {
+      const queue = s.queue.slice(1)
+      // 完了画面を一瞬でも挟まないよう、空になる時点で次の周に入れ替える
+      if (queue.length === 0 && a.refill?.length) return { ...s, queue: a.refill, revealed: false, hints: 0, round: s.round + 1, turn: s.turn + 1 }
+      return { ...s, queue, revealed: false, hints: 0, turn: s.turn + 1 }
+    }
     case 'again': {
       const id = s.queue[0]?.id
       return { ...s, queue: requeue(s.queue), revealed: false, hints: 0, turn: s.turn + 1, again: s.again + 1, againIds: id && !s.againIds.includes(id) ? [...s.againIds, id] : s.againIds }
     }
-    case 'refill': return { ...s, queue: a.cards, revealed: false, hints: 0, round: s.round + 1, turn: s.turn + 1 }
   }
 }
 
@@ -41,11 +46,6 @@ export default function StudyView({ session, onRestart }: { session: Session; on
   const position = Math.min(total, total - run.queue.length + 1)
   const exit = useCallback(() => back(exitTo(session.id)), [session.id])
 
-  // 自動送りでループする場合は、終わったら最初から
-  useEffect(() => {
-    if (auto && settings.loop && !current && total) dispatch({ type: 'refill', cards: settings.shuffle ? shuffled(session.cards) : session.cards })
-  }, [auto, settings.loop, settings.shuffle, current, total, session.cards])
-
   if (!current) return <Done session={session} run={run} weakIds={weakIds} onRestart={onRestart} onExit={exit} />
 
   const question = settings.direction === 'term' ? current.term : current.meaning
@@ -57,7 +57,12 @@ export default function StudyView({ session, onRestart }: { session: Session; on
   const actions = {
     reveal: () => dispatch({ type: 'reveal' }),
     hint: () => dispatch({ type: 'hint' }),
-    ok: () => { setNotice(''); dispatch({ type: 'ok' }) },
+    ok: () => {
+      setNotice('')
+      // 自動送りの LOOP は、最後まで行ったら最初から
+      const last = auto && settings.loop && run.queue.length === 1
+      dispatch({ type: 'ok', refill: last ? (settings.shuffle ? shuffled(session.cards) : session.cards) : undefined })
+    },
     again: () => {
       if (!commit(l => markDifficult(l, current.id, true))) return
       const n = retryDistance(run.queue.length - 1)
