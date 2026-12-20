@@ -20,5 +20,7 @@ npm run build
 
 ## ドキュメント
 
+- [仕様と実装状況](./docs/project-spec.md)（合意済みの方針と暫定の判断）
 - [デザインメモ](./docs/design.md)
+- [公開の手順と記録](./docs/deployment.md)
 - [初期の構想](./docs/project-brainstorm.md)

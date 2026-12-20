@@ -1,7 +1,7 @@
-# memoaize デザインメモ（新案）
+# memoaize デザインメモ
 
-PR #1（Codex 版）と比較するために作り直した案の考え方。
-仕様の土台は [project-brainstorm.md](./project-brainstorm.md)。データ形式は PR #1 と互換で、JSON バックアップを相互に復元できる。
+スマホ優先で作り直した memoaize（PR #2）の画面と操作の考え方。PR #1（Codex 版）と比べて採用した。
+仕様の土台は [project-brainstorm.md](./project-brainstorm.md)、合意済みの方針と暫定の判断は [project-spec.md](./project-spec.md)。データ形式は PR #1 と互換で、JSON バックアップを相互に復元できる。
 
 ## 前提にしたこと
 
